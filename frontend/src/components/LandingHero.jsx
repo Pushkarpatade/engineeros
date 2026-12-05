@@ -223,6 +223,16 @@ function LandingHero({ onAuthenticated }) {
         </div>
       </main>
 
+      {/* Founder & Copyright Footer */}
+      <footer className='relative z-10 pt-6 mt-6 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500'>
+        <div>
+          Founder: <span className='text-slate-300 font-medium'>Pushkar Patade</span> • Co-Founder: <span className='text-slate-300 font-medium'>Harshal Bhor</span>
+        </div>
+        <div>
+          © {new Date().getFullYear()} EngineerOS. All rights reserved.
+        </div>
+      </footer>
+
       {/* Sign In / Create Account Modal */}
       {showAuthModal && (
         <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4'>
