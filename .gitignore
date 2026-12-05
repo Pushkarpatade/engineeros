@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+**/node_modules/
+python-phase1-archive/
+venv/
+__pycache__/
+*.db
+
+# Environment Files
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Build
+dist/
+build/
+coverage/
+**/dist/
+**/build/
+**/coverage/
+
+# Vite / IDE / OS
+.vite/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Keys & Uploads
+*.pem
+serviceAccountKey.json
+firebase-adminsdk*.json
+uploads/
+temp/
+**/temp/

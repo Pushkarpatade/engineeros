@@ -1,0 +1,214 @@
+import axios from "axios"
+import { graph } from "../graph/graph.js"
+import { addMessage } from "../config/memory.js"
+import Message from "../../chat/models/message.model.js"
+import User from "../../auth/models/user.model.js"
+import { getTelemetrySnapshot, getCachedAgentResult, setCachedAgentResult, recordTelemetry } from "../core/semanticCache.js"
+import { getModel } from "../config/llmModels.js"
+import { scanPromptSecurity } from "../core/guardrails.js"
+
+const saveChatMessage = async ({ conversationId, role, content, images, artifacts }) => {
+    if (process.env.UNIFIED_SERVER === "true") {
+        return await Message.create({ conversationId, role, content, images, artifacts })
+    }
+    const { data } = await axios.post(`${process.env.CHAT_SERVICE}/save-message`, {
+        conversationId, role, content, images, artifacts
+    })
+    return data
+}
+
+export const agent = async (req, res, next) => {
+    try {
+        const { prompt, conversationId, agent: selectedAgent, experienceLevel: bodyLevel, engineeringMode: bodyMode } = req.body
+        const file = req.file
+        const userId = req.headers["x-user-id"]
+
+        let experienceLevel = bodyLevel || "beginner"
+        let engineeringMode = bodyMode || "guided"
+
+        if (process.env.UNIFIED_SERVER === "true" && userId) {
+            const user = await User.findById(userId)
+            if (user) {
+                experienceLevel = bodyLevel || user.experienceLevel || "beginner"
+                engineeringMode = bodyMode || user.engineeringMode || "guided"
+            }
+        }
+
+        await saveChatMessage({ conversationId, role: "user", content: prompt })
+
+        const result = await graph.invoke({
+            prompt,
+            conversationId,
+            agent: selectedAgent,
+            userId,
+            file,
+            experienceLevel,
+            engineeringMode
+        })
+
+        // Record encountered concepts in AELA Learning Memory as "introduced" (NOT mastered!)
+        if (process.env.UNIFIED_SERVER === "true" && userId && result?.artifacts?.[0]?.engineeros?.concepts?.length) {
+            const user = await User.findById(userId)
+            if (user) {
+                for (const c of result.artifacts[0].engineeros.concepts) {
+                    const existing = user.conceptMastery.get(c.slug)
+                    if (!existing) {
+                        user.conceptMastery.set(c.slug, {
+                            status: "introduced",
+                            score: 25,
+                            encounters: 1,
+                            lastUpdated: new Date()
+                        })
+                    } else {
+                        existing.encounters = (existing.encounters || 1) + 1
+                        existing.lastUpdated = new Date()
+                        user.conceptMastery.set(c.slug, existing)
+                    }
+                }
+                await user.save()
+            }
+        }
+
+        await addMessage(conversationId, "user", prompt)
+        await addMessage(conversationId, "assistant", result.aiResponse)
+        await saveChatMessage({
+            conversationId,
+            role: "assistant",
+            content: result?.aiResponse,
+            images: result?.images,
+            artifacts: result?.artifacts
+        })
+
+        return res.status(200).json({
+            answer: result?.aiResponse,
+            images: result?.images,
+            artifacts: result?.artifacts
+        })
+    } catch (error) {
+        next(error)
+    }
+}
+
+export const getTelemetry = async (req, res) => {
+    const snapshot = await getTelemetrySnapshot()
+    return res.status(200).json(snapshot)
+}
+
+/**
+ * UNDERSTAND THIS CODE — Focused AI explanation for a user-selected code block or file.
+ */
+export const explainSelection = async (req, res) => {
+    const startTime = Date.now()
+    try {
+        const { code, fileName = "snippet.js", startLine = 1, experienceLevel: bodyLevel } = req.body
+        const userId = req.headers["x-user-id"]
+
+        if (!code || !String(code).trim()) {
+            return res.status(400).json({ message: "Please select or provide code to analyze." })
+        }
+
+        let experienceLevel = bodyLevel || "beginner"
+        if (process.env.UNIFIED_SERVER === "true" && userId && !bodyLevel) {
+            const user = await User.findById(userId)
+            if (user?.experienceLevel) experienceLevel = user.experienceLevel
+        }
+
+        const snippet = String(code).slice(0, 3500)
+        const guardrail = scanPromptSecurity(snippet)
+        if (!guardrail.safe) {
+            return res.status(400).json({ message: "Selected input triggered security guardrail." })
+        }
+
+        const numberedLines = snippet
+            .split(/\r?\n/)
+            .map((line, i) => ({ lineNumber: Number(startLine) + i, text: line }))
+            .filter((l) => l.text.trim().length > 0)
+            .slice(0, 20)
+
+        const cacheParams = {
+            agent: "understand-line-by-line-v2",
+            experienceLevel,
+            engineeringMode: `${fileName}:${startLine}`,
+            prompt: snippet
+        }
+        const cached = await getCachedAgentResult(cacheParams)
+        if (cached) {
+            return res.status(200).json({ ...cached, cacheHit: true, latencyMs: Date.now() - startTime })
+        }
+
+        const llm = await getModel("coding")
+        const prompt = `
+You are EngineerOS Line-by-Line & Word-by-Word Explainer Agent.
+Target Experience Level: ${experienceLevel.toUpperCase()}.
+File: ${fileName}
+
+Explain the selected code LINE BY LINE and WORD BY WORD in the simplest possible everyday English so an absolute beginner understands every single line in 5 seconds.
+Never write long paragraphs.
+
+Selected lines:
+${numberedLines.map((l) => `L${l.lineNumber}: ${l.text}`).join("\n")}
+
+Return ONLY valid JSON matching this exact schema:
+{
+  "whatIsIt": "One short sentence summarizing this block.",
+  "lineByLine": [
+    {
+      "lineNumber": 4,
+      "code": "<meta charset=\"UTF-8\">",
+      "simpleMeaning": "Tells the browser to support all letters, symbols, and emojis."
+    }
+  ],
+  "wordByWord": [
+    {
+      "token": "charset",
+      "meaning": "Short for character set — the alphabet/symbols the page can display."
+    }
+  ],
+  "learnMore": "Optional 1-sentence deeper tip."
+}
+        `
+        const llmRes = await llm.invoke(prompt)
+        let parsed = null
+        try {
+            let txt = String(llmRes.content || "").trim()
+            if (txt.startsWith("```")) {
+                txt = txt.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim()
+            }
+            const a = txt.indexOf("{")
+            const b = txt.lastIndexOf("}")
+            if (a !== -1 && b > a) txt = txt.slice(a, b + 1)
+            parsed = JSON.parse(txt)
+        } catch {
+            parsed = {
+                whatIsIt: "Explains each selected line in simple words.",
+                lineByLine: numberedLines.map((l) => ({
+                    lineNumber: l.lineNumber,
+                    code: l.text.trim(),
+                    simpleMeaning: "Runs this instruction in sequence."
+                })),
+                wordByWord: [],
+                learnMore: "Keep code clean and readable."
+            }
+        }
+
+        const payload = {
+            fileName,
+            experienceLevel,
+            ...parsed
+        }
+        await setCachedAgentResult(cacheParams, payload, 3600)
+        await recordTelemetry({
+            agent: "understand-selection",
+            modelUsed: "openai/gpt-oss-120b",
+            experienceLevel,
+            cacheHit: false,
+            latencyMs: Date.now() - startTime,
+            guardrailStatus: "low"
+        })
+
+        return res.status(200).json({ ...payload, cacheHit: false, latencyMs: Date.now() - startTime })
+    } catch (error) {
+        console.error("[ExplainSelection Error]:", error)
+        return res.status(500).json({ message: `Failed to analyze selection: ${error.message}` })
+    }
+}
