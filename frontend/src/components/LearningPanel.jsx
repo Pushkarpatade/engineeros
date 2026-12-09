@@ -78,19 +78,24 @@ function LearningPanel({ artifactId, engineeros, onJumpToCode }) {
 
   return (
     <div className='h-full overflow-y-auto p-4 space-y-4 text-slate-200 [scrollbar-width:thin]'>
-      {/* Header */}
-      <div className='flex items-center justify-between bg-indigo-500/10 border border-indigo-500/20 rounded-xl px-3.5 py-2.5'>
-        <div className='flex items-center gap-2'>
-          <BookOpen size={14} className='text-indigo-400' />
+      {/* Clean Modern Header */}
+      <div className='flex items-center justify-between bg-[#161921] border border-white/[0.08] rounded-2xl px-4 py-3 shadow-sm'>
+        <div className='flex items-center gap-2.5'>
+          <div className='w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center shrink-0'>
+            <BookOpen size={15} className='text-emerald-400' />
+          </div>
           <div>
             <div className='text-xs font-semibold text-white'>
-              Side-by-Side Engineering Learning (AELA)
+              Adaptive Learning (AELA)
             </div>
-            <div className='text-[10.5px] text-slate-400'>
-              Minimum explanation. Maximum understanding. ({(experienceLevel || "beginner").toUpperCase()})
+            <div className='text-[11px] text-slate-400'>
+              Minimum explanation. Maximum understanding.
             </div>
           </div>
         </div>
+        <span className='text-[10px] font-semibold px-2.5 py-1 rounded-full bg-white/[0.06] text-slate-200 border border-white/[0.08]'>
+          {(experienceLevel || "beginner").toUpperCase()}
+        </span>
       </div>
 
       {/* Visual Execution Flow Diagram */}

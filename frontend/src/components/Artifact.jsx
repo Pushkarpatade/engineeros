@@ -1,64 +1,24 @@
-import { BookOpen, BrainCircuit, Check, Code2, Copy, Cpu, Eye, FileCode2, GitBranch, Globe, LayoutGrid, Loader2, Maximize2, Minimize2, Monitor, PanelRightClose, PanelRightOpen, Scale, SearchCode, ShieldCheck, Smartphone, Sparkles, Terminal, X } from 'lucide-react'
+import { BookOpen, BrainCircuit, Check, Code2, Copy, Cpu, Eye, FileCode2, FlaskConical, GitBranch, Globe, LayoutGrid, Loader2, Maximize2, Minimize2, Monitor, PanelRightClose, PanelRightOpen, Scale, SearchCode, ShieldCheck, Smartphone, Sparkles, Terminal, X } from 'lucide-react'
 import React, { Suspense, lazy, useRef, useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import { AnimatePresence, easeInOut, motion } from "motion/react"
 import EngineeringXRay from './EngineeringXRay'
 import LearningPanel from './LearningPanel'
 import IntelligencePanel from './IntelligencePanel'
 import DecisionsPanel from './DecisionsPanel'
+import TestingDebugPanel from './TestingDebugPanel'
+import { updateArtifactFile } from '../redux/messageSlice'
 import api from '../../utils/axios'
 
 const Editor = lazy(() => import('@monaco-editor/react'))
 
 const QUICK_LABS = [
-  {
-    id: "portfolio",
-    title: "Portfolio UI",
-    subtitle: "HTML + CSS + JS",
-    icon: LayoutGrid,
-    accent: "text-cyan-400",
-    prompt: "Build a sleek responsive developer portfolio card with project filters"
-  },
-  {
-    id: "api-sim",
-    title: "REST API Flow",
-    subtitle: "Requests & Auth",
-    icon: Globe,
-    accent: "text-emerald-400",
-    prompt: "Build an interactive REST API request & response explorer UI in HTML CSS JS"
-  },
-  {
-    id: "dashboard",
-    title: "Analytics UI",
-    subtitle: "State & Layout",
-    icon: Terminal,
-    accent: "text-amber-400",
-    prompt: "Build a clean SaaS metrics & expense dashboard card in HTML CSS JS"
-  },
-  {
-    id: "complexity",
-    title: "Algorithms",
-    subtitle: "Big-O & Visual",
-    icon: Cpu,
-    accent: "text-violet-400",
-    prompt: "Build an interactive binary search visualizer with step counter in HTML CSS JS"
-  },
-  {
-    id: "security",
-    title: "Security Lab",
-    subtitle: "XSS & Validation",
-    icon: ShieldCheck,
-    accent: "text-rose-400",
-    prompt: "Build a secure login & input validation demo card with live password strength meter"
-  },
-  {
-    id: "challenge",
-    title: "Timer App",
-    subtitle: "Timers & Events",
-    icon: Sparkles,
-    accent: "text-indigo-400",
-    prompt: "Build a minimal Pomodoro focus timer card with start pause and reset"
-  }
+  { id: "portfolio", cat: "fullstack", title: "Portfolio UI", subtitle: "React / HTML / TS", icon: LayoutGrid, accent: "text-cyan-400", prompt: "Build a sleek responsive developer portfolio card with project filters" },
+  { id: "api-sim", cat: "fullstack", title: "FastAPI + Postgres", subtitle: "REST, Auth & Redis", icon: Globe, accent: "text-emerald-400", prompt: "Build an interactive FastAPI + PostgreSQL + Redis API explorer UI in HTML CSS JS" },
+  { id: "python-ds", cat: "ml", title: "Python & Pandas", subtitle: "NumPy, EDA & Features", icon: Terminal, accent: "text-amber-400", prompt: "Build an interactive Data Science EDA & Pandas feature engineering simulator in HTML CSS JS" },
+  { id: "ml-sklearn", cat: "ml", title: "ML & PyTorch", subtitle: "Scikit-learn & HF", icon: Cpu, accent: "text-violet-400", prompt: "Build an interactive Machine Learning train/test split & accuracy visualizer in HTML CSS JS" },
+  { id: "rag-langgraph", cat: "genai", title: "RAG & LangGraph", subtitle: "Hybrid Search & Agents", icon: Sparkles, accent: "text-indigo-400", prompt: "Build an interactive RAG + LangGraph multi-agent workflow visualizer in HTML CSS JS" },
+  { id: "docker-cloud", cat: "fullstack", title: "Docker & Cloud", subtitle: "K8s, CI/CD, AWS/Azure", icon: ShieldCheck, accent: "text-rose-400", prompt: "Build an interactive Docker, CI/CD & Cloud architecture simulator in HTML CSS JS" }
 ]
 
 function Artifact() {
@@ -66,6 +26,7 @@ function Artifact() {
   const [wide, setWide] = useState(false)
   const { artifacts } = useSelector(state => state.message)
   const { userData } = useSelector(state => state.user)
+  const dispatch = useDispatch()
   const [tab, setTab] = useState("code")
   const [previewDevice, setPreviewDevice] = useState("desktop")
   const [activeFile, setActiveFile] = useState(0)
@@ -192,7 +153,8 @@ function Artifact() {
     { id: "xray", label: "X-Ray", icon: GitBranch, show: Boolean(engineeros) },
     { id: "intel", label: "Intel", icon: BrainCircuit, show: Boolean(engineeros) },
     { id: "decisions", label: "Decisions", icon: Scale, show: Boolean(engineeros) },
-    { id: "learn", label: "Learn", icon: BookOpen, show: Boolean(engineeros) }
+    { id: "learn", label: "Learn", icon: BookOpen, show: Boolean(engineeros) },
+    { id: "testdebug", label: "Test & Debug", icon: FlaskConical, show: true }
   ].filter(t => t.show)
 
   // Idle Right Panel (Reference Image 2 Right Panel: 6-Tile Grid + Quick Analyzer)
@@ -417,6 +379,7 @@ function Artifact() {
               {tab === "intel" && <IntelligencePanel engineeros={engineeros} onJumpToCode={handleJumpToCode} />}
               {tab === "decisions" && <DecisionsPanel engineeros={engineeros} onApplyAlternative={handleApplyAlternative} />}
               {tab === "learn" && <LearningPanel artifactId={artifact?.id} engineeros={engineeros} onJumpToCode={handleJumpToCode} />}
+              {tab === "testdebug" && <TestingDebugPanel activeFile={file} />}
 
               {tab === "code" && (
                 <div className='flex-1 flex flex-col overflow-hidden'>
@@ -432,6 +395,11 @@ function Artifact() {
                         theme='vs-dark'
                         language={detectLanguage(file?.name)}
                         value={file?.content || ""}
+                        onChange={(val) => {
+                          if (file?.name && typeof val === "string") {
+                            dispatch(updateArtifactFile({ fileName: file.name, content: val }))
+                          }
+                        }}
                         onMount={(editor) => {
                           editorRef.current = editor
                           editor.onDidChangeCursorSelection(() => {
@@ -447,7 +415,7 @@ function Artifact() {
                           })
                         }}
                         options={{
-                          readOnly: true,
+                          readOnly: false,
                           minimap: { enabled: false },
                           fontSize: 13,
                           fontFamily: "'JetBrains Mono', monospace",

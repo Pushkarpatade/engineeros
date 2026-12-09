@@ -42,7 +42,11 @@ ${state.prompt}
         `
 
         const res=await llm.invoke(prompt)
-        const data=JSON.parse(res.content)
+        let raw = String(res.content || "").trim()
+        if (raw.startsWith("```")) raw = raw.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim()
+        const a = raw.indexOf("{"), b = raw.lastIndexOf("}")
+        if (a !== -1 && b > a) raw = raw.slice(a, b + 1)
+        const data=JSON.parse(raw)
        await deductCredits(state.userId,"pdf")
         
         const pdfBuffer=await generatePdf(data)

@@ -26,11 +26,20 @@ const messageSlice=createSlice({
         if (artifactId) {
           state.quizResults[artifactId] = result
         }
+       },
+       updateArtifactFile:(state,action)=>{
+        const { fileName, content } = action.payload
+        const art = state.artifacts?.[0]
+        if (!art?.files) return
+        const target = art.files.find(f => f.name === fileName)
+        if (target) {
+          target.content = content
+        }
        }
     }
    
 })
 
-export const {setMessages,addMessage,setArtifacts,setIsLoading,setQuizResult}=messageSlice.actions 
+export const {setMessages,addMessage,setArtifacts,setIsLoading,setQuizResult,updateArtifactFile}=messageSlice.actions 
 export default messageSlice.reducer
 

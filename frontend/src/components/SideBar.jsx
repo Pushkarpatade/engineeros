@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Coins, History, LayoutGrid, LogOut, Menu, MessageSquare, Plus, ShieldCheck, Sparkles, X } from "lucide-react"
+import { Award, Coins, History, LayoutGrid, LogOut, Menu, MessageSquare, Plus, ShieldCheck, Sparkles, X } from "lucide-react"
 import { useDispatch, useSelector } from 'react-redux'
 import { getConversations } from '../features/getConversations'
 import { setConversations, setSelectedConversation } from '../redux/conversationSlice'
@@ -7,6 +7,7 @@ import { setArtifacts, setMessages } from '../redux/messageSlice'
 import logOut from '../features/logOut'
 import { setUserdata } from '../redux/userSlice'
 import BillingDrawer from './BillingDrawer'
+import LearningProgressModal from './LearningProgressModal'
 
 function SideBar() {
     const dispatch = useDispatch()
@@ -14,6 +15,7 @@ function SideBar() {
     const { userData } = useSelector(state => state.user)
     const [historyOpen, setHistoryOpen] = useState(false)
     const [showBilling, setShowBilling] = useState(false)
+    const [showProgress, setShowProgress] = useState(false)
     const [mobileOpen, setMobileOpen] = useState(false)
 
     useEffect(() => {
@@ -64,6 +66,13 @@ function SideBar() {
                 dispatch(setArtifacts([]))
                 setHistoryOpen(false)
             }
+        },
+        {
+            id: "progress",
+            label: "Progress",
+            icon: Award,
+            active: showProgress,
+            onClick: () => setShowProgress(true)
         },
         {
             id: "credits",
@@ -222,6 +231,7 @@ function SideBar() {
             )}
 
             <BillingDrawer open={showBilling} onClose={() => setShowBilling(false)} />
+            <LearningProgressModal open={showProgress} onClose={() => setShowProgress(false)} />
         </>
     )
 }
