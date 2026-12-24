@@ -21,6 +21,14 @@ External model, search, storage, and payment integrations
 
 The service boundaries are visible under `backend/services/`; the gateway and shared infrastructure are under `backend/gateway/` and `backend/shared/`. The frontend lives in `frontend/`. Integrations require credentials and service configuration; the architecture does not imply that every external integration is enabled in a local run.
 
+## LLM, caching, and retrieval patterns
+
+- A LangGraph `StateGraph` and router direct requests to specialized chat, search, coding, PDF, presentation, and vision agents.
+- Model selection is centralized in the agent configuration rather than duplicated across the UI.
+- The agent service includes a Redis-backed result-cache module with a TTL and telemetry helpers.
+- Google Generative AI embeddings feed a Qdrant vector-store adapter for retrieval workflows.
+- No latency or throughput threshold is claimed here. Benchmark cache hit rates, retrieval quality, and end-to-end p95/p99 latency under representative load before describing an optimization as production-ready. Parallelize tool calls only when their inputs are independent and apply timeouts, retries, and cancellation.
+
 ## Technology
 
 - React and Vite frontend
